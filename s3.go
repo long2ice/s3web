@@ -17,6 +17,7 @@ import (
 )
 
 var client *minio.Client
+var defaultIndex = "index.html"
 
 func NewCustomHTTPTransport() *http.Transport {
 	return &http.Transport{
@@ -61,13 +62,15 @@ type S3FileSystem struct {
 	bucket    string
 	subFolder string
 	spa       bool
+	index     *string
 }
 
-func NewS3FileSystem(bucket, subFolder string, spa bool) *S3FileSystem {
+func NewS3FileSystem(bucket, subFolder string, spa bool, index *string) *S3FileSystem {
 	return &S3FileSystem{
 		bucket:    bucket,
 		subFolder: subFolder,
 		spa:       spa,
+		index:     index,
 	}
 }
 
@@ -120,10 +123,14 @@ func (s3 *S3FileSystem) Open(name string) (http.File, error) {
 
 func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Object, error) {
 	var names []string
+	index := s3.index
+	if index == nil {
+		index = &defaultIndex
+	}
 	if s3.spa {
-		names = []string{name, path.Join(s3.subFolder, "index.html"), "/404.html"}
+		names = []string{name, path.Join(s3.subFolder, *index), "/404.html"}
 	} else {
-		names = []string{name, path.Join(name, "index.html"), "/404.html"}
+		names = []string{name, path.Join(name, *index), "/404.html"}
 	}
 	for _, n := range names {
 		obj, err := client.GetObject(ctx, s3.bucket, n, minio.GetObjectOptions{})
@@ -149,7 +156,7 @@ func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Obje
 func NewS3Handler() fiber.Handler {
 	fs := make(map[string]*S3FileSystem)
 	for _, site := range SitesConfig {
-		s3 := NewS3FileSystem(S3Config.Bucket, site.SubFolder, site.Spa)
+		s3 := NewS3FileSystem(S3Config.Bucket, site.SubFolder, site.Spa, site.Index)
 		for _, domain := range site.Domains {
 			fs[domain] = s3
 		}

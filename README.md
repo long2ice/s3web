@@ -39,6 +39,7 @@ sites:
       - localhost # domain name
     subFolder: / # sub folder
     spa: false # single page application
+    index: index.html # index file
 ```
 
 ## Credits

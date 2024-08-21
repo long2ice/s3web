@@ -25,6 +25,7 @@ type Site struct {
 	Domains   []string `yaml:"domains"`
 	SubFolder string   `yaml:"subFolder"`
 	Spa       bool     `yaml:"spa"`
+	Index     *string  `yaml:"index"`
 }
 type Config struct {
 	S3     *S3     `yaml:"s3"`
