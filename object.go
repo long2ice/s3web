@@ -13,8 +13,6 @@ const (
 	pathSeparator = "/"
 )
 
-// A httpMinioObject implements http.File interface, returned by a S3
-// Open method and can be served by the FileServer implementation.
 type httpMinioObject struct {
 	client *minio.Client
 	object *minio.Object
@@ -36,7 +34,6 @@ func (h *httpMinioObject) Seek(offset int64, whence int) (int64, error) {
 }
 
 func (h *httpMinioObject) Readdir(count int) ([]os.FileInfo, error) {
-	// List 'N' number of objects from a bucket-name with a matching prefix.
 	listObjectsN := func(bucket, prefix string, count int) (objsInfo []minio.ObjectInfo, err error) {
 		i := 1
 		for object := range h.client.ListObjects(context.Background(), bucket, minio.ListObjectsOptions{
@@ -47,7 +44,6 @@ func (h *httpMinioObject) Readdir(count int) ([]os.FileInfo, error) {
 				return nil, object.Err
 			}
 			i++
-			// Verify if we have printed N objects.
 			if i == count {
 				return
 			}
@@ -55,8 +51,6 @@ func (h *httpMinioObject) Readdir(count int) ([]os.FileInfo, error) {
 		}
 		return objsInfo, nil
 	}
-
-	// List non-recursively first count entries for prefix 'prefix" prefix.
 	objsInfo, err := listObjectsN(h.bucket, h.prefix, count)
 	if err != nil {
 		return nil, os.ErrNotExist

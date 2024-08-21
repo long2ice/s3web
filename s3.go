@@ -2,11 +2,6 @@ package main
 
 import (
 	"context"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/filesystem"
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
-	log "github.com/sirupsen/logrus"
 	"net"
 	"net/http"
 	"net/url"
@@ -14,10 +9,15 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/filesystem"
+	"github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/credentials"
+	log "github.com/sirupsen/logrus"
 )
 
 var client *minio.Client
-var defaultIndex = "index.html"
 
 func NewCustomHTTPTransport() *http.Transport {
 	return &http.Transport{
@@ -62,10 +62,10 @@ type S3FileSystem struct {
 	bucket    string
 	subFolder string
 	spa       bool
-	index     *string
+	index     string
 }
 
-func NewS3FileSystem(bucket, subFolder string, spa bool, index *string) *S3FileSystem {
+func NewS3FileSystem(bucket, subFolder string, spa bool, index string) *S3FileSystem {
 	return &S3FileSystem{
 		bucket:    bucket,
 		subFolder: subFolder,
@@ -122,23 +122,12 @@ func (s3 *S3FileSystem) Open(name string) (http.File, error) {
 }
 
 func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Object, error) {
-	var names []string
-	index := s3.index
-	if index == nil {
-		index = &defaultIndex
-	}
-	if s3.spa {
-		names = []string{name, path.Join(s3.subFolder, *index), "/404.html"}
-	} else {
-		names = []string{name, path.Join(name, *index), "/404.html"}
-	}
-	for _, n := range names {
+	for _, n := range []string{name, "/404.html"} {
 		obj, err := client.GetObject(ctx, s3.bucket, n, minio.GetObjectOptions{})
 		if err != nil {
 			log.Error(err)
 			continue
 		}
-
 		_, err = obj.Stat()
 		if err != nil {
 			if minio.ToErrorResponse(err).Code != "NoSuchKey" {
@@ -167,7 +156,8 @@ func NewS3Handler() fiber.Handler {
 			return c.Next()
 		}
 		return filesystem.New(filesystem.Config{
-			Root: fs[hostname],
+			Root:  fs[hostname],
+			Index: fs[hostname].index,
 		})(c)
 	}
 }
