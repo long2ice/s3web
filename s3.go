@@ -151,7 +151,10 @@ func NewS3Handler() fiber.Handler {
 		}
 	}
 	return func(c *fiber.Ctx) (err error) {
-		hostname := c.Hostname()
+		hostname := c.Get("X-Forwarded-Host")
+		if hostname == "" {
+			hostname = c.Hostname()
+		}
 		if fs[hostname] == nil {
 			return c.Next()
 		}
