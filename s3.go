@@ -161,9 +161,13 @@ func NewS3Handler() fiber.Handler {
 			log.WithField("hostname", hostname).Warn("no site found")
 			return c.Next()
 		}
+		indexNames := []string{f[hostname].index}
+		if f[hostname].index == "" {
+			indexNames = nil
+		}
 		return static.New("", static.Config{
 			FS:         f[hostname],
-			IndexNames: []string{f[hostname].index},
+			IndexNames: indexNames,
 		})(c)
 	}
 }
