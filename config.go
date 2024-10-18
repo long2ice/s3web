@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/gofiber/fiber/v2/middleware/compress"
+	"github.com/gofiber/fiber/v3/middleware/compress"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 )

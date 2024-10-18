@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -10,10 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/filesystem"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+
 	log "github.com/sirupsen/logrus"
 )
 
@@ -91,7 +93,7 @@ func (s3 *S3FileSystem) pathIsDir(ctx context.Context, name string) bool {
 	return false
 }
 
-func (s3 *S3FileSystem) Open(name string) (http.File, error) {
+func (s3 *S3FileSystem) Open(name string) (fs.File, error) {
 	name = path.Join(s3.subFolder, name)
 	name, err := url.QueryUnescape(name)
 	if err != nil {
@@ -143,24 +145,25 @@ func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Obje
 }
 
 func NewS3Handler() fiber.Handler {
-	fs := make(map[string]*S3FileSystem)
+	f := make(map[string]*S3FileSystem)
 	for _, site := range SitesConfig {
 		s3 := NewS3FileSystem(S3Config.Bucket, site.SubFolder, site.Spa, site.Index)
 		for _, domain := range site.Domains {
-			fs[domain] = s3
+			f[domain] = s3
 		}
 	}
-	return func(c *fiber.Ctx) (err error) {
+	return func(c fiber.Ctx) (err error) {
 		hostname := c.Get("X-Forwarded-Host")
 		if hostname == "" {
 			hostname = c.Hostname()
 		}
-		if fs[hostname] == nil {
+		if f[hostname] == nil {
+			log.WithField("hostname", hostname).Warn("no site found")
 			return c.Next()
 		}
-		return filesystem.New(filesystem.Config{
-			Root:  fs[hostname],
-			Index: fs[hostname].index,
+		return static.New("", static.Config{
+			FS:         f[hostname],
+			IndexNames: []string{f[hostname].index},
 		})(c)
 	}
 }

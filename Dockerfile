@@ -1,7 +1,6 @@
 FROM golang AS builder
 ENV GO111MODULE=on
 ENV GOOS=linux
-ENV GOARCH=$GOARCH
 ENV CGO_ENABLED=0
 WORKDIR /build
 COPY go.mod .
