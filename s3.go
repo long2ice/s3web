@@ -124,7 +124,13 @@ func (s3 *S3FileSystem) Open(name string) (fs.File, error) {
 }
 
 func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Object, error) {
-	for _, n := range []string{name, "/404.html"} {
+	var names []string
+	if s3.spa {
+		names = []string{name, s3.subFolder + "/index.html", "/404.html"}
+	} else {
+		names = []string{name, name + "/index.html", "/404.html"}
+	}
+	for _, n := range names {
 		obj, err := client.GetObject(ctx, s3.bucket, n, minio.GetObjectOptions{})
 		if err != nil {
 			log.Error(err)
