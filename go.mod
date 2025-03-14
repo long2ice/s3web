@@ -1,6 +1,6 @@
 module github.com/long2ice/s3web
 
-go 1.21
+go 1.23
 
 toolchain go1.23.1
 

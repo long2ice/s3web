@@ -141,6 +141,7 @@ func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Obje
 			if minio.ToErrorResponse(err).Code != "NoSuchKey" {
 				log.Error(err)
 			}
+			obj.Close()
 			continue
 		}
 
