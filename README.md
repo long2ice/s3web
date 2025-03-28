@@ -36,7 +36,7 @@ s3:
 sites:
   - domains:
       - localhost # domain name
-    subFolder: / # sub folder
+    subFolder: custom-path # sub folder
     spa: false # single page application
     index: index.html # index file
 ```

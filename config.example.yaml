@@ -13,5 +13,5 @@ s3:
 sites:
   - domains:
       - localhost:8080
-    subFolder: /
+    subFolder: custom-path
     spa: false

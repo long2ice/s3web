@@ -3,13 +3,10 @@ package main
 import (
 	"context"
 	"io/fs"
-	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"strings"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
@@ -21,39 +18,14 @@ import (
 
 var client *minio.Client
 
-func NewCustomHTTPTransport() *http.Transport {
-	return &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   30 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		MaxIdleConns:          1024,
-		MaxIdleConnsPerHost:   1024,
-		IdleConnTimeout:       60 * time.Second,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ExpectContinueTimeout: 10 * time.Second,
-		DisableCompression:    false,
-	}
-}
-
 func init() {
-	defaultAWSCredProviders := []credentials.Provider{
-		&credentials.Static{
-			Value: credentials.Value{
-				AccessKeyID:     S3Config.AccessKey,
-				SecretAccessKey: S3Config.SecretKey,
-			},
-		},
-	}
 	var err error
-	creds := credentials.NewChainCredentials(defaultAWSCredProviders)
+	creds := credentials.NewStaticV4(S3Config.AccessKey, S3Config.SecretKey, "")
 	client, err = minio.New(S3Config.Endpoint, &minio.Options{
 		Creds:        creds,
 		Secure:       S3Config.Secure,
 		Region:       S3Config.Region,
 		BucketLookup: minio.BucketLookupAuto,
-		Transport:    NewCustomHTTPTransport(),
 	})
 	if err != nil {
 		log.Fatalln(err)
@@ -124,11 +96,14 @@ func (s3 *S3FileSystem) Open(name string) (fs.File, error) {
 }
 
 func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Object, error) {
-	var names []string
-	if s3.spa {
-		names = []string{name, s3.subFolder + "/index.html", "/404.html"}
-	} else {
-		names = []string{name, name + "/index.html", "/404.html"}
+	var names []string = []string{name}
+	ext := path.Ext(name)
+	if ext == "" {
+		if s3.spa {
+			names = []string{s3.subFolder + "/index.html", "/404.html"}
+		} else {
+			names = []string{name + "/index.html", "/404.html"}
+		}
 	}
 	for _, n := range names {
 		obj, err := client.GetObject(ctx, s3.bucket, n, minio.GetObjectOptions{})
@@ -136,15 +111,6 @@ func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Obje
 			log.Error(err)
 			continue
 		}
-		_, err = obj.Stat()
-		if err != nil {
-			if minio.ToErrorResponse(err).Code != "NoSuchKey" {
-				log.Error(err)
-			}
-			obj.Close()
-			continue
-		}
-
 		return obj, nil
 	}
 
@@ -152,11 +118,18 @@ func (s3 *S3FileSystem) getObject(ctx context.Context, name string) (*minio.Obje
 }
 
 func NewS3Handler() fiber.Handler {
-	f := make(map[string]*S3FileSystem)
+	f := make(map[string]fiber.Handler)
 	for _, site := range SitesConfig {
 		s3 := NewS3FileSystem(S3Config.Bucket, site.SubFolder, site.Spa, site.Index)
 		for _, domain := range site.Domains {
-			f[domain] = s3
+			indexNames := []string{site.Index}
+			if site.Index == "" {
+				indexNames = nil
+			}
+			f[domain] = static.New("", static.Config{
+				FS:         s3,
+				IndexNames: indexNames,
+			})
 		}
 	}
 	return func(c fiber.Ctx) (err error) {
@@ -164,17 +137,11 @@ func NewS3Handler() fiber.Handler {
 		if hostname == "" {
 			hostname = c.Hostname()
 		}
-		if f[hostname] == nil {
+		fs := f[hostname]
+		if fs == nil {
 			log.WithField("hostname", hostname).Warn("no site found")
 			return c.Next()
 		}
-		indexNames := []string{f[hostname].index}
-		if f[hostname].index == "" {
-			indexNames = nil
-		}
-		return static.New("", static.Config{
-			FS:         f[hostname],
-			IndexNames: indexNames,
-		})(c)
+		return fs(c)
 	}
 }
