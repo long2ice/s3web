@@ -1,5 +1,7 @@
 # s3web
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/long2ice/s3web/blob/main/LICENSE)
+
 Serve static websites from any S3 compatible object storage endpoints.
 
 ## Usage
@@ -48,5 +50,5 @@ sites:
 ## License
 
 This project is licensed under the
-[Apache-2.0](https://github.com/long2ice/s3web/blob/master/LICENSE)
+[MITNC-1.0](https://github.com/long2ice/s3web/blob/main/LICENSE)
 License.
